@@ -1,0 +1,54 @@
+name: Deploy historical Pages version
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Git tag to deploy
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: lab-queue-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Validate the tag ref
+        env:
+          VERSION: ${{ inputs.tag }}
+        run: git check-ref-format "refs/tags/$VERSION"
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - env:
+          VERSION: ${{ inputs.tag }}
+        run: |
+          python - <<'PY'
+          import html
+          import os
+          from pathlib import Path
+
+          source = Path("part2/site/index.html").read_text(encoding="utf-8")
+          if source.count("__VERSION__") != 1:
+              raise SystemExit("Expected exactly one version placeholder")
+          target = Path("pages-output/index.html")
+          target.parent.mkdir()
+          target.write_text(
+              source.replace("__VERSION__", html.escape(os.environ["VERSION"])),
+              encoding="utf-8",
+          )
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages-output
+      - id: deploy
+        uses: actions/deploy-pages@v4
