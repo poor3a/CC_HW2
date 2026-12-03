@@ -49,8 +49,26 @@ jobs:
         run: |
           docker build --tag "lab-queue:$VERSION" part2
           docker run -d --name smoke -p 127.0.0.1:8000:8000 "lab-queue:$VERSION"
-          test "$(curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8000/health)" = ok
+          for attempt in {1..20}; do
+            if [ "$(docker inspect --format '{{.State.Running}}' smoke)" != true ]; then
+              docker logs smoke
+              exit 1
+            fi
+            if response=$(curl --silent --show-error --fail --max-time 2 --retry 2 --retry-connrefused --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/health 2>/dev/null); then
+              if [ "$response" = ok ]; then
+                break
+              fi
+            fi
+            if [ "$attempt" = 20 ]; then
+              docker logs smoke
+              exit 1
+            fi
+            sleep 1
+          done
           docker image save -o queue-image.tar "lab-queue:$VERSION"
+      - name: Stop the smoke-test container
+        if: always()
+        run: docker rm -f smoke || true
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
