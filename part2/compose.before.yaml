@@ -1,0 +1,4 @@
+services:
+  app:
+    volumes:
+      - ./tools/queue_before.py:/srv/app/queue.py:ro

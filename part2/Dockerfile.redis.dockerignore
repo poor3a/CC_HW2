@@ -1,0 +1,5 @@
+*
+!requirements-runtime-redis.txt
+!app/
+!app/**
+app/**/__pycache__/

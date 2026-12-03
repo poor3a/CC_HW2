@@ -1,0 +1,7 @@
+FROM python:3.12-slim
+WORKDIR /srv
+COPY requirements-runtime-redis.txt .
+RUN pip install --no-cache-dir -r requirements-runtime-redis.txt
+COPY app/ app/
+EXPOSE 8000
+CMD ["python", "-m", "app.redis_service"]
